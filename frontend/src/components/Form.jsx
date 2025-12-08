@@ -1,9 +1,18 @@
 // src/components/Form.jsx
 import React from 'react';
 
-const Form = ({ onClose, onSubmit, taskToEdit }) => {
+const Form = ({ onClose, onSubmit, taskToEdit, voiceData }) => {
   // Form exists in Create mode or edit Mode
-const isEditMode = !!taskToEdit;
+  const isEditMode = !!taskToEdit && !voiceData;
+  const isVoiceMode = !!voiceData;
+
+  const data = voiceData || taskToEdit || {
+    title: '',
+    decsription: '',
+    status: 'todo',
+    priority: 'medium',
+    dueDate: ''
+  } 
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -27,7 +36,7 @@ const isEditMode = !!taskToEdit;
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg p-8">
         <h2 className="text-3xl font-bold text-gray-800 mb-6">
-          {isEditMode? 'Update Task' : 'Create New Task'}
+          {isVoiceMode ? 'Confirm Voice Task' : isEditMode? 'Update Task' : 'Create New Task'}
         </h2>
 
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -37,7 +46,7 @@ const isEditMode = !!taskToEdit;
               name="title"
               type="text"
               required
-              defaultValue={isEditMode ? taskToEdit.title : ''}
+              defaultValue={data.title}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               placeholder="Enter task title..."
             />
@@ -48,7 +57,7 @@ const isEditMode = !!taskToEdit;
             <textarea
               name="description"
               rows="4"
-              defaultValue={isEditMode ? taskToEdit.description : ''}
+              defaultValue={data.description}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
               placeholder="Add details (optional)..."
             />
@@ -57,7 +66,7 @@ const isEditMode = !!taskToEdit;
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-              <select name="status" defaultValue={isEditMode ? taskToEdit.status : 'todo'} className="w-full px-4 py-3 border border-gray-300 rounded-lg">
+              <select name="status" defaultValue={data.status} className="w-full px-4 py-3 border border-gray-300 rounded-lg">
                 <option value="todo">To Do</option>
                 <option value="in-progress">In Progress</option>
                 <option value="done">Done</option>
@@ -66,7 +75,7 @@ const isEditMode = !!taskToEdit;
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Priority</label>
-              <select name="priority" defaultValue={isEditMode ? taskToEdit.priority : 'low'} className="w-full px-4 py-3 border border-gray-300 rounded-lg">
+              <select name="priority" defaultValue={data.priority} className="w-full px-4 py-3 border border-gray-300 rounded-lg">
                 <option value="low">Low</option>
                 <option value="medium">Medium</option>
                 <option value="high">High</option>
@@ -76,15 +85,16 @@ const isEditMode = !!taskToEdit;
             <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Due Date</label>
                 <input
-                type="date"
-                name="dueDate"
-                defaultValue={
-                  isEditMode && taskToEdit.dueDate && typeof taskToEdit.dueDate === 'string'
-                    ? taskToEdit.dueDate.split('T')[0]
-                    : ''
-                }
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-              />
+                  type="date"
+                  name="dueDate"
+                  key={data.dueDate ? new Date(data.dueDate).toISOString().split('T')[0] : 'empty'}
+                  defaultValue={
+                    data.dueDate
+                      ? new Date(data.dueDate).toISOString().split('T')[0]
+                      : ''
+                  }
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                />
               </div>
           </div>
 
@@ -93,7 +103,7 @@ const isEditMode = !!taskToEdit;
               type="submit"
               className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg transition"
             >
-              {isEditMode ? 'Update Task' : 'Create Task'}
+              {isVoiceMode ? 'Yes, Create It!' : isEditMode ? 'Update Task' : 'Create Task'}
             </button>
             <button
               type="button"

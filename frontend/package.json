@@ -23,6 +23,7 @@
   "homepage": "https://github.com/nilayp2107/Voice-Enabled-Task-Tracker#readme",
   "dependencies": {
     "chrono-node": "^2.9.0",
+    "compromise": "^14.14.4",
     "date-fns": "^4.1.0",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",

@@ -1,7 +1,12 @@
 // src/App.jsx
-import Button from './components/Button';
+import SpeechRecognition, { useSpeechRecognition} from 'react-speech-recognition';
+import * as chrono from 'chrono-node';
+import { format } from 'date-fns';
 import React, { useEffect ,useState } from 'react';
 import Form from './components/Form';
+import Button from './components/Button';
+import nlp from 'compromise';
+
 // This defines a function component named 'App'
 function App() {
     const [showForm, setShowForm] = useState(false);
@@ -11,6 +16,9 @@ function App() {
     const [selectedStatus, setSelectedStatus] = useState('all'); // ← NEW: Status filter
     const [selectedPriority, setSelectedPriority] = useState('all'); // ← NEW: Priority filter
     const [dueAfter, setDueAfter] = useState(''); // ← NEW: Due date filter (due after this date)
+    const [isListening, setIsListening] = useState(false);
+    const { transcript, resetTranscript, browserSupportsSpeechRecognition } = useSpeechRecognition();
+    const [ voiceData, setVoiceData ] = useState(null);
 
     useEffect(() => {
         fetchTasks();
@@ -79,8 +87,111 @@ function App() {
     const closeForm = () => {
         setShowForm(false);
         setTaskToEdit(null);
+        setVoiceData(null);
     }
 
+    const toggleListening = () => {
+        if(isListening){
+            SpeechRecognition.stopListening();
+            handleVoiceToTask(); // For prasing 
+        } else{
+            resetTranscript();
+            SpeechRecognition.startListening({ continuous: true, language: 'en-US' });
+        }
+        setIsListening(!isListening);
+    };
+
+    const handleVoiceToTask = () => {
+        // Convert the text received from the voice to lowercase
+        const text1 = transcript.trim().toLowerCase();
+        const text = 'Buy milk for the pooja by tomorrow and it is important';
+        console.log("handleVoiceToTask: The text received is " + text);
+        // Handle error if the size of the text is 0
+        if (!text) {
+            alert('No speech detected.');
+            return;
+        }
+
+        // convert the text to doc object
+        const doc = nlp(text);
+        console.log("handleVoiceToTask: The other text is: " + doc);
+
+        // Extract title: everything before keywords
+        let title = text; // the title would be the complete text
+        // array of keywords
+        const keywords = ['description', 'status', 'priority', 'due', 'on', 'by', 'tomorrow', 'monday', 'friday', 'next week'];
+        const keywordIndex = Math.min(
+            ...keywords.map(k => text.indexOf(k)).filter(i => i > 0)
+        );
+        if (keywordIndex > 0) {
+            title = text.slice(0, keywordIndex).trim();
+            console.log(title);
+        }
+        else{
+            console.log("handleVoiceToTask: No index found");
+        }
+
+        let description = '';
+        let status = 'todo';
+        let priority = 'medium';
+        let dueDate = null;
+
+        // Description: after "about", "for", "to", "regarding"
+        if (text.includes('about ') || text.includes('for ') || text.includes('regarding ')) {
+            const parts = text.split(/about |for |regarding /i);
+            if (parts.length > 1) {
+            description = parts[1].split(/due|priority|status|on|by/i)[0].trim();
+            }
+        }
+        console.log("Description: " + description);
+
+        // Status
+        if (doc.has('done') || doc.has('completed') || doc.has('finished')) status = 'Done';
+        else if (doc.has('progress') || doc.has('working') || doc.has('started')) status = 'in-progress';
+        else if (doc.has('to-do') || doc.has('ongoing')) status = 'to-do';
+
+        console.log("Status: " + status);
+
+        // Priority
+        if (doc.has('high') || doc.has('urgent') || doc.has('important') || doc.has('critical')) priority = 'high';
+        else if (doc.has('low') || doc.has('later') || doc.has('not urgent')) priority = 'low';
+
+        console.log("Priority: " + priority);
+
+        // Due Date — compromise + chrono combo (best of both worlds)
+        let dateText = '';
+        const dateMatches = doc.match('#Date+').out('array');
+        if (dateMatches.length > 0) {
+            dateText = dateMatches.join(' ');
+        } else {
+            // Fallback keywords
+            const dueWords = text.match(/(due|on|by|for)\s+(.+?)(priority|status|$)/i);
+            if (dueWords) dateText = dueWords[2];
+        }
+        console.log(dateText);
+        if (dateText) {
+            const parsed = chrono.parseDate(dateText, new Date());
+            console.log(parsed);
+            dueDate = parsed;
+            // if (parsed) {
+            // dueDate = Date(format(parsed, 'yyyy-MM-dd'));
+            // }
+        }
+
+        // Final fallback: if no title, use first sentence
+        if (!title) title = text.split('.')[0].trim() || 'New Task';
+
+        setVoiceData({
+            title: title.charAt(0).toUpperCase() + title.slice(1),
+            description,
+            status,
+            priority,
+            dueDate
+        });
+        setShowForm(true);
+        resetTranscript();
+        setIsListening(false);
+    };
     // ← NEW: Filtered tasks
     const filteredTasks = tasks.filter(task => {
         const matchesSearch = 
@@ -101,8 +212,53 @@ return (
       <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold">My Tasks</h1>
-          <Button onClick={() => { setTaskToEdit(null); setShowForm(true); }} />
+            <div className='flex gap-4'>
+                <button
+                    onClick={toggleListening}
+                    className={`px-6 py-3 rounded-lg font-bold text-white shadow-lg transition ${
+                isListening ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'
+              }`}
+              >
+                {isListening ? 'Stop Recording' : 'Voice Add'}
+              </button>
+              <Button onClick={() => { setTaskToEdit(null); setShowForm(true); }} />
+            </div>
         </div>
+
+        {isListening && (
+        <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-8 rounded-2xl shadow-2xl mb-8 animate-pulse">
+            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-4">
+                <div className="flex space-x-2">
+                <div className="w-4 h-4 bg-red-400 rounded-full animate-bounce"></div>
+                <div className="w-4 h-4 bg-red-400 rounded-full animate-bounce delay-100"></div>
+                <div className="w-4 h-4 bg-red-400 rounded-full animate-bounce delay-200"></div>
+                </div>
+                <span className="text-2xl font-bold tracking-wider">LISTENING LIVE</span>
+            </div>
+            
+            <button
+                onClick={() => {
+                resetTranscript();
+                }}
+                className="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg text-sm font-medium transition"
+            >
+                Clear
+            </button>
+            </div>
+
+            <div className="bg-white/20 backdrop-blur-lg rounded-xl p-6 min-h-32 border-2 border-white/30">
+            <p className="text-2xl font-medium leading-relaxed break-words">
+                {transcript || 'Speak now...'}
+            </p>
+            {transcript && (
+                <p className="text-sm mt-6 opacity-90 italic">
+                Press "Stop Recording" when finished
+                </p>
+            )}
+            </div>
+        </div>
+        )}
 
         {/* ← NEW: Filter & Search Bar */}
         <div className="bg-white p-4 rounded-lg shadow-md mb-8 grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -221,6 +377,7 @@ return (
             onClose={closeForm}
             onSubmit={handleCreateTask}
             taskToEdit={taskToEdit}
+            voiceData={voiceData}
           />
         )}
       </div>
