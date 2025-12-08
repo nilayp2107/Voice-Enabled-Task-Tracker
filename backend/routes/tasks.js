@@ -76,4 +76,18 @@ router.delete('/:id', async (req, res) => {
     }
 });
 
+// Handle Drag and Drop
+router.patch('/:id', async (req, res) => {
+  try {
+    const updated = await Task.findByIdAndUpdate(
+      req.params.id,
+      { status: req.body.status },
+      { new: true }
+    );
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 module.exports = router;
